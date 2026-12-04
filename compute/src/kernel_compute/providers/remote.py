@@ -144,13 +144,22 @@ def records(job_name, submitted_at, job_id=None):
 
 def handle(config, request, job_id):
     return {
-        "provider": "waterloo-datasci",
+        "provider": request["provider"],
         "run_id": request["run_id"],
         "native_id": job_id,
         "cluster": config["host"],
         "submitted_at": request["created_at"],
         "artifact_locator": str(run_path(config, request["run_id"])),
     }
+
+
+def placement_args(config):
+    """Share placement between setup and tasks; let Slurm choose unpinned nodes."""
+    args = ["--partition", config["partition"]]
+    for field, flag in (("node", "--nodelist"), ("account", "--account"), ("qos", "--qos")):
+        if config.get(field):
+            args.extend([flag, config[field]])
+    return args
 
 
 def recover(config, directory):
@@ -235,10 +244,7 @@ def submit(config, payload):
         args = [
             "sbatch",
             "--parsable",
-            "--partition",
-            config["partition"],
-            "--nodelist",
-            config["node"],
+            *placement_args(config),
             "--nodes=1",
             "--ntasks=1",
             "--gres=gpu:1",
@@ -377,10 +383,7 @@ def setup(config, payload):
             [
                 "sbatch",
                 "--parsable",
-                "--partition",
-                config["partition"],
-                "--nodelist",
-                config["node"],
+                *placement_args(config),
                 "--gres=gpu:1",
                 "--cpus-per-task=4",
                 "--mem=8G",
@@ -432,7 +435,15 @@ def dispatch(config, operation, payload):
             "user": getpass.getuser(),
             "slurm": run(["sinfo", "--version"]),
             "node": run(
-                ["sinfo", "--noheader", "--Node", "--nodes", config["node"], "--format=%N|%T|%G"]
+                [
+                    "sinfo",
+                    "--noheader",
+                    "--Node",
+                    "--partition",
+                    config["partition"],
+                    *(["--nodes", config["node"]] if config.get("node") else []),
+                    "--format=%N|%T|%G",
+                ]
             ),
             "environment_ready": ready is not None,
             "environment": ready,

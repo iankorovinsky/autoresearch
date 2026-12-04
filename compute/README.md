@@ -38,6 +38,68 @@ uv run kcompute doctor
 
 Setup returns an existing ready environment or the existing setup receipt when repeated; it does not silently resubmit an ambiguous/failed setup. Failed setup output identifies its job and remote logs. Inspect that attempt before manually clearing a failed setup receipt/intent and retrying. Ordinary runs do not install packages. Workers verify the installed package inventory against the setup record before loading task code.
 
+## Use Velocity
+
+Select the **Velocity MAX AI Server** with `--provider velocity`. Its
+[access guide](https://uwvelocity.notion.site/Logging-In-Getting-Started-3ac63713ead68045a60ee7a0488695bd)
+specifies `ssh YOUR_WATIAM@max-velocity.uwaterloo.ca`, using an SSH public key
+registered with UW Authman and an activated Velocity account. Connect to the
+Waterloo VPN when required, and establish trusted SSH access before using the CLI.
+All setup and workload execution is submitted through Slurm; the login node only
+handles staging, queue queries, and result retrieval.
+
+Add this section to `~/.config/kcompute/config.toml`:
+
+```toml
+[providers.velocity]
+user = "YOUR_WATIAM"
+# Defaults verified against the live cluster on December 3, 2026:
+# host = "max-velocity.uwaterloo.ca"
+# partition = "normal"
+# No node pin by default; Slurm chooses an available node.
+# node = "max-compute-11"
+# Optional, if assigned by the administrators:
+# account = "YOUR_SLURM_ACCOUNT"
+# qos = "YOUR_QOS"
+# Toolkit path must exist on the compute node; confirm before setup:
+cuda_home = "/usr/local/cuda"
+```
+
+Alternatively set `KCOMPUTE_VELOCITY_SSH_USER`. The DataSci-specific
+`KCOMPUTE_SSH_USER` does not override Velocity's username.
+
+```bash
+uv run kcompute providers list --provider velocity
+uv run kcompute doctor --provider velocity
+uv run kcompute setup --provider velocity --wait
+uv run kcompute run examples/vector-add/task.toml --provider velocity
+```
+
+The [cluster guide](https://uwvelocity.notion.site/Max-Velocity-AI-Server-a957e685feb246a2b7ce26bf4fe1e598)
+lists four NVIDIA L40S GPUs with 48 GB each. The
+[Slurm guide](https://uwvelocity.notion.site/SLURM-Job-Scheduler-3ac63713ead680b0b3bfdb57b596fc40)
+uses partition `main`; documentation is marked as under construction. A live
+check on December 3, 2026 found three schedulable L40S GPUs on `max-compute-11`
+and partitions `short`, `normal` (the default), and `long`. The adapter defaults
+to `normal`; the published inventory and partition differ from the live scheduler.
+SSH access and Slurm queries were verified, but the worker environment was not
+yet initialized.
+The adapter reuses the hash-locked CUDA 13.0 worker dependencies. Its CUDA toolkit
+path, driver compatibility, and end-to-end execution on Velocity still require
+live validation. Setup checks PyTorch and a compiled CUDA kernel before marking
+an environment ready. The provider does not support the Modal/Baseten `probe`
+command or `--gpu` selector.
+
+To inspect current demand without allocating a GPU:
+
+```bash
+ssh YOUR_WATIAM@max-velocity.uwaterloo.ca 'sinfo -N -o "%N|%P|%T|%G|%C"; squeue -o "%i|%P|%T|%M|%b|%R"; scontrol show nodes'
+```
+
+GPU allocation counts and pending jobs indicate contention, not actual GPU
+compute utilization. A single queue snapshot does not establish typical usage.
+Velocity limits access to research/training workloads; accounts renew each term.
+
 ## Use Modal
 
 Authenticate with `uv run modal token new` or use an existing Modal SDK profile.

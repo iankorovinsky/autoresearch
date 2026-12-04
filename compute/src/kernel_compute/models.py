@@ -87,17 +87,19 @@ class WaterlooConfig(Model):
     host: str = "datasci-gpu.cs.uwaterloo.ca"
     user: str | None = None
     remote_root: str = ".cache/kcompute"
-    node: str = "gpu-8-vm"
+    node: str | None = "gpu-8-vm"
     partition: str = "ALL"
+    account: str | None = None
+    qos: str | None = None
     cuda_home: str = "/usr/local/cuda-13.2"
     environment: str = "cuda-pytorch-v1"
     connect_timeout_s: int = Field(default=15, ge=1, le=120)
 
-    @field_validator("host", "user", "node", "partition")
+    @field_validator("host", "user", "node", "partition", "account", "qos")
     @classmethod
     def safe_identifier(cls, value):
         if value is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", value):
-            raise ValueError("invalid host/user/node/partition identifier")
+            raise ValueError("invalid SSH/Slurm identifier")
         return value
 
     @field_validator("remote_root")
@@ -116,6 +118,13 @@ class WaterlooConfig(Model):
         if not re.fullmatch(r"/[a-zA-Z0-9_./-]+", value):
             raise ValueError("cuda_home must be an absolute path")
         return value
+
+
+class VelocityConfig(WaterlooConfig):
+    host: str = "max-velocity.uwaterloo.ca"
+    node: str | None = None
+    partition: str = "normal"
+    cuda_home: str = "/usr/local/cuda"
 
 
 class JobHandle(Model):

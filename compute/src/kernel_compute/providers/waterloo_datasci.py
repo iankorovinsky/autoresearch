@@ -12,6 +12,7 @@ from kernel_compute.providers.base import AmbiguousSubmission, InvalidArtifact, 
 
 class WaterlooProvider:
     id = "waterloo-datasci"
+    name = "Waterloo Data Science Cluster"
 
     def __init__(self, config: WaterlooConfig):
         self.config = config
@@ -22,7 +23,7 @@ class WaterlooProvider:
     def describe(self):
         return {
             "id": self.id,
-            "name": "Waterloo Data Science Cluster",
+            "name": self.name,
             "queue": "Slurm",
             "node": self.config.node,
             "single_gpu": True,
@@ -102,11 +103,11 @@ class WaterlooProvider:
             raise ProviderError(f"unsupported environment: {task['environment']}")
         if task["resources"]["mig"] == "require":
             raise ProviderError(
-                "the Waterloo v1 profile selects full GPUs; MIG selection is not implemented"
+                "the Slurm profile selects full GPUs; MIG selection is not implemented"
             )
         status = self.doctor()
         if not status["node"]:
-            raise ProviderError("configured node is not visible in Slurm")
+            raise ProviderError("no configured node is visible in the selected Slurm partition")
         if not status["environment_ready"]:
             raise ProviderError("worker environment is not ready; run kcompute setup --wait")
         if status["environment"]["lock_hash"] != request["environment_lock_hash"]:

@@ -7,20 +7,23 @@ import tomllib
 from pathlib import Path
 
 from kernel_compute.common import TERMINAL, digest
-from kernel_compute.models import WaterlooConfig
+from kernel_compute.models import VelocityConfig, WaterlooConfig
 from kernel_compute.providers import environment_lock
 from kernel_compute.providers.base import ProviderError
 from kernel_compute.providers.baseten_backend import BasetenConfig, BasetenProvider
 from kernel_compute.providers.modal_backend import ModalConfig, ModalProvider
+from kernel_compute.providers.velocity import VelocityProvider
 from kernel_compute.providers.waterloo_datasci import WaterlooProvider
 from kernel_compute.service import ExecutionService
 from kernel_compute.store import RunStore
 
 PROBE_PROVIDERS = ("modal", "baseten")
-PROVIDERS = ("waterloo-datasci", *PROBE_PROVIDERS)
+PROVIDERS = ("waterloo-datasci", "velocity", *PROBE_PROVIDERS)
 
 
 def provider_factory(provider_id, config):
+    if provider_id == "velocity":
+        return VelocityProvider(VelocityConfig.model_validate(config))
     if provider_id == "baseten":
         return BasetenProvider(BasetenConfig.model_validate(config))
     if provider_id == "modal":
@@ -40,6 +43,8 @@ def configuration(args, provider_id=None):
     )
     if provider_id == "waterloo-datasci" and os.environ.get("KCOMPUTE_SSH_USER"):
         config["user"] = os.environ["KCOMPUTE_SSH_USER"]
+    if provider_id == "velocity" and os.environ.get("KCOMPUTE_VELOCITY_SSH_USER"):
+        config["user"] = os.environ["KCOMPUTE_VELOCITY_SSH_USER"]
     if getattr(args, "gpu", None) is not None:
         if provider_id not in PROBE_PROVIDERS:
             raise ValueError("--gpu requires --provider modal or baseten")
